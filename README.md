@@ -8,6 +8,7 @@
 | [打开截图选区](#触发截图) | 可发送 Darwin 通知的进程 | [发送通知](examples/OpenScreenshot.m) |
 | [发送文本或图片给 AI](#文本和图片请求) | 已加载 HelloKbAI 的当前进程 | [翻译、图片取字](examples/KeyboardActions.m) |
 | [显示分词弹窗或使用预设](#分词与预设) | 已加载 HelloKbAI 的当前进程 | [分词、调用预设](examples/KeyboardActions.m) |
+| [将结果替换到原选区或输入框全文](#替换输入框内容) | 应用内，原输入框仍在编辑 | [对选区或全文分词](examples/KeyboardActions.m) |
 
 普通版和 Havoc 版使用相同的公开名称。各功能沿用用户的 HelloKbAI 授权和设置。接入时先检查类和方法是否可用，方便兼容旧版本。示例使用 Objective-C、ARC 和 iOS 14 及以上版本的 UIKit。
 
@@ -60,6 +61,8 @@ BOOL RegisterMyButton(void) {
 **回调时机**为用户点击该按钮并取得图片后。HelloKbAI 按内置「复制图片」的方式处理方向，先关闭截图界面，再在主线程执行回调。回调的 `location` 只会是 1 或 2。取消、取图失败或点击别的按钮时不会收到图片。耗时操作请转到后台执行。
 
 **排列与刷新**遵循注册顺序。第三方按钮排在内置动作之后，关闭键保留在用户设置的一侧。按钮过多时左右滑动即可查看。相同标识再次注册会整体更新图标、位置和回调，保留原顺序。想让两个位置显示不同图标时，请用不同标识分别注册。
+
+**HelloMarkup 的「标记」按钮**使用专用标识 `cn.zqbb.hellomarkup`。其他插件请使用自己的标识，避免覆盖它。全屏和选区工具栏只在 HelloMarkup 为相应位置注册后显示「标记」，并沿用用户设置的排序和自定义图标。「图片触发 → 添加截图标记」会打开 Sileo 中的 HelloMarkup 安装页，无需另开标记开关。
 
 ### 注销按钮
 
@@ -165,6 +168,21 @@ if ([kb respondsToSelector:@selector(performCopyTokenActionWithText:actionIndex:
 | 3 及以上 | 依次执行第二个及后续预设，须在已有预设范围内 |
 
 预设顺序由用户决定。需要固定提示词时，可直接调用 `sendTextToAI:prompt:`。
+
+### 替换输入框内容
+
+在应用内调用 `sendTextToAI:prompt:`、`showTokenSelectionPopup:` 或 `performCopyTokenActionWithText:actionIndex:` 时，传入当前输入框的原文即可。方法签名不变。HelloKbAI 匹配到原文后会在弹窗中提供「替换」和「复制」。
+
+| 调用时的状态 | 传入的文本 | 用户点击「替换」后的效果 |
+| --- | --- | --- |
+| 已选中文字 | 选区内的完整原文 | 只替换原选区，保留两侧内容 |
+| 只有光标 | 输入框全文 | 替换全文 |
+
+例如，在「我想买苹果和香蕉」中选中「苹果和香蕉」，调用 [`ExampleSelectWordsInEditor`](examples/KeyboardActions.m) 打开分词弹窗。只选「香蕉」并点「替换」，输入框就会变成「我想买香蕉」。
+
+请保留原文中的空格和换行。HelloKbAI 只在用户点击「替换」后写入，流式回复期间不会预先清空输入框。显示结果和点击「替换」时，HelloKbAI 都会核对当前输入框、选区位置和原文。输入框已切换、原文不匹配、正在组字或输入框标为敏感时，无法替换。如果点击时目标已失效，弹窗会保留，用户仍可复制结果。
+
+**调用方应在读取和提交文本前排除敏感输入。** HelloKbAI 的写回检查不会阻止调用方发送文本。图片请求、截图和 SpringBoard 剪贴板动作均不关联应用输入框。
 
 ## 常见问题
 
